@@ -12,6 +12,7 @@
   - [`NoUnnecessaryForComprehension`](#nounnecessaryforcomprehension)
   - [`NoUnnecessaryPure` (specific to Scala 3)](#nounnecessarypure-specific-to-scala-3)
   - [`NoWithForExtends` (specific to Scala 3)](#nowithforextends-specific-to-scala-3)
+  - [`OptionFoldBoolean`](#optionfoldboolean)
   - [`StrictSubclassAccess`](#strictsubclassaccess)
 - [Development](#development)
   - [ServiceLoader configuration](#serviceloader-configuration)
@@ -126,6 +127,17 @@ The `with` keyword is unnecessary here, replace with a comma */
 ```
 
 See the [test input file](input/src/main/scala-3/fix/NoWithForExtends.scala) for examples of what's reported.
+
+### `OptionFoldBoolean`
+
+This rule rewrites `Option#fold` with a `Boolean` literal to the method that says the same thing:
+
+```scala
+opt.fold(false)(_ > 0) // opt.exists(_ > 0)
+opt.fold(true)(_ > 0)  // opt.forall(_ > 0)
+```
+
+See the [test input file](input/src/main/scala/fix/OptionFoldBoolean.scala) for examples of what's reported.
 
 ### `StrictSubclassAccess`
 
