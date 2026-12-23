@@ -94,6 +94,36 @@ object LinearSizeCompare {
                       ^^^^^^^^^^^^^^^^^
   Use `isEmpty` because computing this collection's size can be O(n) */
 
+  class Wrapped(xs: List[Int]) {
+    def isEmpty: Boolean = false
+    def unwrap: List[Int] = xs
+  }
+  implicit def unwrapped(w: Wrapped): List[Int] = w.unwrap
+
+  def shapes(xs: List[Int], ys: List[Int], w: Wrapped): List[Boolean] = List(
+    (xs.size) > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    0 < (xs.size),/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    !(xs.size > 0),/* assert: LinearSizeCompare
+      ^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    w.unwrap.size > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    xs.size /* kept */ > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    (xs ::: ys).length == 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
+    w.length == 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
+  )
+
   def other(
       vector: Vector[Int],
       indexed: IndexedSeq[Int],

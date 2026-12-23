@@ -61,6 +61,14 @@ object LinearSizeCompare {
     "scala/package.Seq#",
   )
 
+  private val strictReceivers = SymbolMatcher.exact(
+    "scala/collection/immutable/List#",
+    "scala/collection/immutable/Queue#",
+    "scala/package.List#",
+  )
+
+  private val intComparisons = Set("==", "!=", "<", "<=", ">", ">=")
+
   private sealed abstract class EmptinessCheck(val method: String)
   private case object IsEmpty extends EmptinessCheck("isEmpty")
   private case object NonEmpty extends EmptinessCheck("nonEmpty")
@@ -94,6 +102,7 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
       case t =>
         t.symbol.info.map(_.signature).collect {
           case ValueSignature(TypeRef(_, symbol, _)) => symbol
+          case ValueSignature(ByNameType(TypeRef(_, symbol, _))) => symbol
           case MethodSignature(_, _, TypeRef(_, symbol, _)) => symbol
         }
     }
@@ -113,15 +122,54 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
       case _ => None
     }
 
-  private def comparison(left: Term, op: Term.Name, right: Term, position: Position)(implicit doc: SemanticDocument): Option[Patch] = {
-    def lint(receiver: Term, size: Term.Name, bound: Int, sizeOnLeft: Boolean): Option[Patch] =
+  private def isStrictValue(receiver: Term)(implicit doc: SemanticDocument): Boolean =
+    receiver match {
+      case _: Term.Name | _: Term.Select =>
+        receiver.symbol.info.map(_.signature).collect {
+          case ValueSignature(TypeRef(_, symbol, _)) => symbol
+          case ValueSignature(ByNameType(TypeRef(_, symbol, _))) => symbol
+          case MethodSignature(_, Nil, TypeRef(_, symbol, _)) => symbol
+        }.exists(strictReceivers.matches(_))
+      case _ => false
+    }
+
+  private def standsAlone(tree: Term): Boolean = {
+    val (before, rest) = tree.pos.input.text.splitAt(tree.pos.start)
+    val after = rest.drop(tree.pos.end - tree.pos.start)
+    before.lastOption.forall(c => c.isWhitespace || "([{,;".contains(c)) &&
+      (after.startsWith("/*") || after.startsWith("//") || after.headOption.forall(c => c.isWhitespace || ")]},;.".contains(c)))
+  }
+
+  @tailrec private def quoted(tree: Tree): Boolean =
+    tree match {
+      case _: Term.QuotedMacroLike => true
+      case t => t.parent match {
+        case Some(parent) => quoted(parent)
+        case None => false
+      }
+    }
+
+  private def rewrite(tree: Term, op: Term.Name, select: Term.Select, check: EmptinessCheck)(implicit doc: SemanticDocument): Patch = {
+    val removed = tree.tokens.filter(t => t.end <= select.pos.start || t.start >= select.name.pos.end)
+    val dotted = select.tokens.exists(t => t.is[Token.Dot] && t.start >= select.qual.pos.end && t.end <= select.name.pos.start)
+    val safe = intComparisons.contains(op.value) &&
+      isStrictValue(select.qual) &&
+      dotted &&
+      standsAlone(tree) &&
+      !quoted(tree) &&
+      !removed.exists(_.is[Token.Comment])
+    if (safe) Patch.replaceTree(select.name, check.method) + Patch.removeTokens(removed) else Patch.empty
+  }
+
+  private def comparison(left: Term, op: Term.Name, right: Term, tree: Term)(implicit doc: SemanticDocument): Option[Patch] = {
+    def report(select: Term.Select, bound: Int, sizeOnLeft: Boolean): Option[Patch] =
       replacement(op, bound, sizeOnLeft)
-        .filter(_ => hasLinearSize(receiver, size.symbol))
-        .map(check => Patch.lint(UseEmptinessCheck(position, check)))
+        .filter(_ => hasLinearSize(select.qual, select.name.symbol))
+        .map(check => Patch.lint(UseEmptinessCheck(tree.pos, check)) + rewrite(tree, op, select, check))
 
     (left, right) match {
-      case (Term.Select(receiver, size), Lit.Int(bound)) => lint(receiver, size, bound, sizeOnLeft = true)
-      case (Lit.Int(bound), Term.Select(receiver, size)) => lint(receiver, size, bound, sizeOnLeft = false)
+      case (select: Term.Select, Lit.Int(bound)) => report(select, bound, sizeOnLeft = true)
+      case (Lit.Int(bound), select: Term.Select) => report(select, bound, sizeOnLeft = false)
       case _ => None
     }
   }
@@ -129,8 +177,8 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
   override def fix(implicit doc: SemanticDocument): Patch =
     doc.tree.collect {
       case t @ Term.ApplyInfix.After_4_6_0(left, op, Type.ArgClause(Nil), Term.ArgClause(List(right), None)) =>
-        comparison(left, op, right, t.pos)
+        comparison(left, op, right, t)
       case t @ Term.Apply.After_4_6_0(Term.Select(left, op), Term.ArgClause(List(right), None)) =>
-        comparison(left, op, right, t.pos)
+        comparison(left, op, right, t)
     }.flatten.asPatch
 }

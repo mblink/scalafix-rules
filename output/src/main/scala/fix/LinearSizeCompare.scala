@@ -5,19 +5,19 @@ import cats.instances.int._
 
 object LinearSizeCompare {
   def comparisons(xs: List[Int]): List[Boolean] = List(
-    xs.size == 0,
-    xs.length != 0,
-    xs.size > 0,
-    xs.length >= 1,
-    xs.size < 1,
-    xs.length <= 0,
-    0 == xs.size,
-    0 < xs.length,
-    1 > xs.size,
-    1 <= xs.size,
+    xs.isEmpty,
+    xs.nonEmpty,
+    xs.nonEmpty,
+    xs.nonEmpty,
+    xs.isEmpty,
+    xs.isEmpty,
+    xs.isEmpty,
+    xs.nonEmpty,
+    xs.isEmpty,
+    xs.nonEmpty,
     xs.size === 0,
     xs.length =!= 0,
-    xs.size.==(0),
+    xs.isEmpty,
   )
 
   def linear(
@@ -31,8 +31,8 @@ object LinearSizeCompare {
     xs.size > 0,
     iter.size > 0,
     iter.length == 0,
-    queue.length == 0,
-    queue.size > 0,
+    queue.isEmpty,
+    queue.nonEmpty,
     generic.size == 0,
     generic.length > 0,
     iterable.size > 0,
@@ -41,7 +41,23 @@ object LinearSizeCompare {
   private def list(): List[Int] = List(1)
   private val named = List(1)
   val methodResult = list().size > 0
-  val namedReceiver = named.length == 0
+  val namedReceiver = named.isEmpty
+
+  class Wrapped(xs: List[Int]) {
+    def isEmpty: Boolean = false
+    def unwrap: List[Int] = xs
+  }
+  implicit def unwrapped(w: Wrapped): List[Int] = w.unwrap
+
+  def shapes(xs: List[Int], ys: List[Int], w: Wrapped): List[Boolean] = List(
+    xs.nonEmpty,
+    xs.nonEmpty,
+    !(xs.nonEmpty),
+    w.unwrap.nonEmpty,
+    xs.size /* kept */ > 0,
+    (xs ::: ys).length == 0,
+    w.length == 0,
+  )
 
   def other(
       vector: Vector[Int],
