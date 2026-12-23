@@ -124,14 +124,19 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
 
   private def isStrictValue(receiver: Term)(implicit doc: SemanticDocument): Boolean =
     receiver match {
-      case _: Term.Name | _: Term.Select => receiverType(receiver).exists(strictReceivers.matches(_))
+      case _: Term.Name | _: Term.Select =>
+        receiver.symbol.info.map(_.signature).collect {
+          case ValueSignature(TypeRef(_, symbol, _)) => symbol
+          case ValueSignature(ByNameType(TypeRef(_, symbol, _))) => symbol
+          case MethodSignature(_, Nil, TypeRef(_, symbol, _)) => symbol
+        }.exists(strictReceivers.matches(_))
       case _ => false
     }
 
   private def standsAlone(tree: Term): Boolean = {
     val text = tree.pos.input.text
-    !text.take(tree.pos.start).lastOption.exists(Character.isUnicodeIdentifierPart(_)) &&
-      !text.drop(tree.pos.end).headOption.exists(Character.isUnicodeIdentifierPart(_))
+    text.take(tree.pos.start).lastOption.forall(c => c.isWhitespace || "([{,;".contains(c)) &&
+      text.drop(tree.pos.end).headOption.forall(c => c.isWhitespace || ")]},;.".contains(c))
   }
 
   private def rewrite(tree: Term, op: Term.Name, select: Term.Select, check: EmptinessCheck)(implicit doc: SemanticDocument): Patch = {
