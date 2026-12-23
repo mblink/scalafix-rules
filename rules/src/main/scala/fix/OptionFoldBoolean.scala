@@ -27,8 +27,8 @@ class OptionFoldBoolean extends SemanticRule("OptionFoldBoolean") {
     fun match {
       case Term.ApplyType.After_4_6_0(_, Type.ArgClause(List(tpe))) => boolean.matches(tpe.symbol)
       case _ =>
-        fun.synthetics.flatMap(typeArguments(_)).forall {
-          case TypeRef(_, symbol, _) => boolean.matches(symbol)
+        fun.synthetics.flatMap(typeArguments(_)) match {
+          case List(TypeRef(_, symbol, _)) => boolean.matches(symbol)
           case _ => false
         }
     }
@@ -40,17 +40,25 @@ class OptionFoldBoolean extends SemanticRule("OptionFoldBoolean") {
       case _ => None
     }
 
+  private def isNamed(arg: Term): Boolean =
+    arg match {
+      case Term.Assign(_, _) => true
+      case _ => false
+    }
+
   override def fix(implicit doc: SemanticDocument): Patch =
     doc.tree.collect {
       case Term.Apply.After_4_6_0(
             folded @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(Lit.Boolean(default)), _)),
-            Term.ArgClause(List(_), _)
-          ) if returnsBoolean(fun) =>
+            Term.ArgClause(List(predicate), _)
+          ) if returnsBoolean(fun) && !isNamed(predicate) =>
         foldName(fun).filter(optionFold.matches(_)).map { name =>
           val method = if (default) "forall" else "exists"
-          Patch.lint(Lint(name.pos, method, default)) +
-            Patch.replaceTree(name, method) +
-            Patch.removeTokens(folded.tokens.filter(_.start >= name.pos.end))
+          val removed = folded.tokens.filter(_.start >= name.pos.end)
+          val rewrite =
+            if (removed.exists(_.is[Token.Comment])) Patch.empty
+            else Patch.replaceTree(name, method) + Patch.removeTokens(removed)
+          Patch.lint(Lint(name.pos, method, default)) + rewrite
         }
     }.flatten.asPatch
 }

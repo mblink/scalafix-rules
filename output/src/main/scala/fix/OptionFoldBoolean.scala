@@ -10,7 +10,9 @@ object OptionFoldBoolean {
   }
   val typed = opt.exists(_ > 0)
   val chained = opt.map(_ + 1).forall(_ > 0)
+  val commented = opt.fold(/* empty means no match */ false)(_ > 0)
 
+  val namedPredicate = opt.fold(false)(f = _ > 0)
   val widened = opt.fold[Any](false)(_ + 1)
   val number = opt.fold(0)(_ + 1)
   val named = opt.fold(exists)(_ > 0)

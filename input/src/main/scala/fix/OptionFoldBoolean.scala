@@ -13,7 +13,9 @@ object OptionFoldBoolean {
   }
   val typed = opt.fold[Boolean](false)(_ > 0)// assert: OptionFoldBoolean
   val chained = opt.map(_ + 1).fold(true)(_ > 0)// assert: OptionFoldBoolean
+  val commented = opt.fold(/* empty means no match */ false)(_ > 0)// assert: OptionFoldBoolean
 
+  val namedPredicate = opt.fold(false)(f = _ > 0)
   val widened = opt.fold[Any](false)(_ + 1)
   val number = opt.fold(0)(_ + 1)
   val named = opt.fold(exists)(_ > 0)
