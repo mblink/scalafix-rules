@@ -15,8 +15,8 @@ object LinearSizeCompare {
     xs.nonEmpty,
     xs.isEmpty,
     xs.nonEmpty,
-    xs.isEmpty,
-    xs.nonEmpty,
+    xs.size === 0,
+    xs.length =!= 0,
     xs.isEmpty,
   )
 
@@ -36,28 +36,27 @@ object LinearSizeCompare {
     generic.size == 0,
     generic.length > 0,
     iterable.size > 0,
-    generic.size === 0,
-    generic.length =!= 0,
   )
 
   private def list(): List[Int] = List(1)
   private val named = List(1)
-  val methodResult = list().nonEmpty
+  val methodResult = list().size > 0
   val namedReceiver = named.isEmpty
 
-  private def nested: List[Vector[Int]] = List(Vector(1))
-  private def nestedMethod(): List[Vector[Int]] = nested
-  private def curried(x: Int)(y: Int): List[Int] = List(x, y)
+  class Wrapped(xs: List[Int]) {
+    def isEmpty: Boolean = false
+    def unwrap: List[Int] = xs
+  }
+  implicit def unwrapped(w: Wrapped): List[Int] = w.unwrap
 
-  def shapes(xs: List[Int], ys: List[Int]): List[Boolean] = List(
-    curried(1)(2).nonEmpty,
-    (xs ::: ys).isEmpty,
+  def shapes(xs: List[Int], ys: List[Int], w: Wrapped): List[Boolean] = List(
     xs.nonEmpty,
     xs.nonEmpty,
     !(xs.nonEmpty),
+    w.unwrap.nonEmpty,
     xs.size /* kept */ > 0,
-    nested(0).size == 0,
-    nestedMethod()(0).size == 0,
+    (xs ::: ys).length == 0,
+    w.length == 0,
   )
 
   def other(

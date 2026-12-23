@@ -61,16 +61,13 @@ object LinearSizeCompare {
     "scala/package.Seq#",
   )
 
-  private val strictMethods = SymbolMatcher.exact(
-    "scala/collection/immutable/List#length().",
-    "scala/collection/immutable/Queue#length().",
-  )
-
   private val strictReceivers = SymbolMatcher.exact(
     "scala/collection/immutable/List#",
     "scala/collection/immutable/Queue#",
     "scala/package.List#",
   )
+
+  private val intComparisons = Set("==", "!=", "<", "<=", ">", ">=")
 
   private sealed abstract class EmptinessCheck(val method: String)
   private case object IsEmpty extends EmptinessCheck("isEmpty")
@@ -89,23 +86,23 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
   override def withConfiguration(config: Configuration): Configured[Rule] =
     config.conf.getOrElse("LinearSizeCompare")(this.config).map(new LinearSizeCompare(_))
 
-  @tailrec private def appliedFunction(fun: Term, clauses: Int): (Term, Int) =
+  @tailrec private def appliedFunction(fun: Term): Term =
     fun match {
-      case t: Term.Apply => appliedFunction(t.fun, clauses + 1)
-      case t: Term.ApplyType => appliedFunction(t.fun, clauses)
-      case t => (t, clauses)
+      case t: Term.Apply => appliedFunction(t.fun)
+      case t: Term.ApplyType => appliedFunction(t.fun)
+      case t => t
     }
 
   private def receiverType(receiver: Term)(implicit doc: SemanticDocument): Option[Symbol] =
     receiver match {
       case _: Term.Apply | _: Term.ApplyType =>
-        val (fun, clauses) = appliedFunction(receiver, 0)
-        fun.symbol.info.map(_.signature).collect {
-          case MethodSignature(_, params, TypeRef(_, symbol, _)) if clauses <= params.length => symbol
+        appliedFunction(receiver).symbol.info.map(_.signature).collect {
+          case MethodSignature(_, _, TypeRef(_, symbol, _)) => symbol
         }
       case t =>
         t.symbol.info.map(_.signature).collect {
           case ValueSignature(TypeRef(_, symbol, _)) => symbol
+          case ValueSignature(ByNameType(TypeRef(_, symbol, _))) => symbol
           case MethodSignature(_, _, TypeRef(_, symbol, _)) => symbol
         }
     }
@@ -116,9 +113,6 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
         linearReceivers.matches(tpe) || (config.reportGenericSeq && genericReceivers.matches(tpe))
       })
 
-  private def isStrict(receiver: Term, method: Symbol)(implicit doc: SemanticDocument): Boolean =
-    strictMethods.matches(method) || receiverType(receiver).exists(strictReceivers.matches(_))
-
   private def replacement(op: Term.Name, bound: Int, sizeOnLeft: Boolean)(implicit doc: SemanticDocument): Option[EmptinessCheck] =
     (op.value, bound, sizeOnLeft) match {
       case ("==", 0, _) | ("<=", 0, true) | (">=", 0, false) | ("<", 1, true) | (">", 1, false) => Some(IsEmpty)
@@ -128,21 +122,34 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
       case _ => None
     }
 
-  private def rewrite(comparison: Term, select: Term.Select, check: EmptinessCheck): Patch = {
-    val removed = comparison.tokens.filter(t => t.end <= select.pos.start || t.start >= select.name.pos.end)
+  private def isStrictValue(receiver: Term)(implicit doc: SemanticDocument): Boolean =
+    receiver match {
+      case _: Term.Name | _: Term.Select => receiverType(receiver).exists(strictReceivers.matches(_))
+      case _ => false
+    }
+
+  private def standsAlone(tree: Term): Boolean = {
+    val text = tree.pos.input.text
+    !text.take(tree.pos.start).lastOption.exists(Character.isUnicodeIdentifierPart(_)) &&
+      !text.drop(tree.pos.end).headOption.exists(Character.isUnicodeIdentifierPart(_))
+  }
+
+  private def rewrite(tree: Term, op: Term.Name, select: Term.Select, check: EmptinessCheck)(implicit doc: SemanticDocument): Patch = {
+    val removed = tree.tokens.filter(t => t.end <= select.pos.start || t.start >= select.name.pos.end)
     val dotted = select.tokens.exists(t => t.is[Token.Dot] && t.start >= select.qual.pos.end && t.end <= select.name.pos.start)
-    if (!dotted || removed.exists(_.is[Token.Comment])) Patch.empty
-    else Patch.replaceTree(select.name, check.method) + Patch.removeTokens(removed)
+    val safe = intComparisons.contains(op.value) &&
+      isStrictValue(select.qual) &&
+      dotted &&
+      standsAlone(tree) &&
+      !removed.exists(_.is[Token.Comment])
+    if (safe) Patch.replaceTree(select.name, check.method) + Patch.removeTokens(removed) else Patch.empty
   }
 
   private def comparison(left: Term, op: Term.Name, right: Term, tree: Term)(implicit doc: SemanticDocument): Option[Patch] = {
     def report(select: Term.Select, bound: Int, sizeOnLeft: Boolean): Option[Patch] =
       replacement(op, bound, sizeOnLeft)
         .filter(_ => hasLinearSize(select.qual, select.name.symbol))
-        .map { check =>
-          val fixed = if (isStrict(select.qual, select.name.symbol)) rewrite(tree, select, check) else Patch.empty
-          Patch.lint(UseEmptinessCheck(tree.pos, check)) + fixed
-        }
+        .map(check => Patch.lint(UseEmptinessCheck(tree.pos, check)) + rewrite(tree, op, select, check))
 
     (left, right) match {
       case (select: Term.Select, Lit.Int(bound)) => report(select, bound, sizeOnLeft = true)

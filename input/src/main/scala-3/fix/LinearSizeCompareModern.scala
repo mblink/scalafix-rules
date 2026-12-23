@@ -21,4 +21,13 @@ object LinearSizeCompareModern {
     arraySeq.size == 0,
     arraySeq.length > 0,
   )
+
+  extension (x: Int) def items: List[Iterable[Int]] = List(List(x))
+
+  def indexedExtension(x: Int): Boolean = x.items(0).size == 0/* assert: LinearSizeCompare
+                                          ^^^^^^^^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
+  def keywordAfter(xs: List[Int]): Int = if xs.size.==(0)then 1 else 2/* assert: LinearSizeCompare
+                                            ^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
 }
