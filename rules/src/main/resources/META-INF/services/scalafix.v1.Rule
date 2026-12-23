@@ -8,4 +8,5 @@ fix.NoUnnecessaryCase
 fix.NoUnnecessaryForComprehension
 fix.NoUnnecessaryPure
 fix.NoWithForExtends
+fix.OptionFoldBoolean
 fix.StrictSubclassAccess
