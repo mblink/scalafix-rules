@@ -140,6 +140,15 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
       (after.startsWith("/*") || after.startsWith("//") || after.headOption.forall(c => c.isWhitespace || ")]},;.".contains(c)))
   }
 
+  @tailrec private def quoted(tree: Tree): Boolean =
+    tree match {
+      case _: Term.QuotedMacroExpr => true
+      case t => t.parent match {
+        case Some(parent) => quoted(parent)
+        case None => false
+      }
+    }
+
   private def rewrite(tree: Term, op: Term.Name, select: Term.Select, check: EmptinessCheck)(implicit doc: SemanticDocument): Patch = {
     val removed = tree.tokens.filter(t => t.end <= select.pos.start || t.start >= select.name.pos.end)
     val dotted = select.tokens.exists(t => t.is[Token.Dot] && t.start >= select.qual.pos.end && t.end <= select.name.pos.start)
@@ -147,6 +156,7 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
       isStrictValue(select.qual) &&
       dotted &&
       standsAlone(tree) &&
+      !quoted(tree) &&
       !removed.exists(_.is[Token.Comment])
     if (safe) Patch.replaceTree(select.name, check.method) + Patch.removeTokens(removed) else Patch.empty
   }

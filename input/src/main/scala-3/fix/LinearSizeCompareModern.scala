@@ -43,4 +43,10 @@ object LinearSizeCompareModern {
   val afterOperator: Boolean =0 < %%.size/* assert: LinearSizeCompare
                               ^^^^^^^^^^^
   Use `nonEmpty` because computing this collection's size can be O(n) */
+
+  // No result type, because scalafix-testkit drops the quote mark from the output
+  def quoted(using q: scala.quoted.Quotes) =
+    (q, '{ (xs: List[Int]) => xs.size > 0 })/* assert: LinearSizeCompare
+                              ^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
 }

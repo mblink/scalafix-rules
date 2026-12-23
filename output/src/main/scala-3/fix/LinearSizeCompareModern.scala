@@ -26,4 +26,8 @@ object LinearSizeCompareModern {
 
   val %% : List[Int] = List(1)
   val afterOperator: Boolean =0 < %%.size
+
+  // No result type, because scalafix-testkit drops the quote mark from the output
+  def quoted(using q: scala.quoted.Quotes) =
+    (q, { (xs: List[Int]) => xs.size > 0 })
 }
