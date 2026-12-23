@@ -142,7 +142,7 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
 
   @tailrec private def quoted(tree: Tree): Boolean =
     tree match {
-      case _: Term.QuotedMacroExpr => true
+      case _: Term.QuotedMacroLike => true
       case t => t.parent match {
         case Some(parent) => quoted(parent)
         case None => false
