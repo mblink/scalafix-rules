@@ -83,6 +83,12 @@ object LinearSizeCompare {
     iterable.size > 0,/* assert: LinearSizeCompare
     ^^^^^^^^^^^^^^^^^
   Use `nonEmpty` because computing this collection's size can be O(n) */
+    generic.size === 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
+    generic.length =!= 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
   )
 
   private def list(): List[Int] = List(1)
@@ -93,6 +99,33 @@ object LinearSizeCompare {
   val namedReceiver = named.length == 0/* assert: LinearSizeCompare
                       ^^^^^^^^^^^^^^^^^
   Use `isEmpty` because computing this collection's size can be O(n) */
+
+  private def nested: List[Vector[Int]] = List(Vector(1))
+  private def nestedMethod(): List[Vector[Int]] = nested
+  private def curried(x: Int)(y: Int): List[Int] = List(x, y)
+
+  def shapes(xs: List[Int], ys: List[Int]): List[Boolean] = List(
+    curried(1)(2).size > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    (xs ::: ys).length == 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  Use `isEmpty` because computing this collection's size can be O(n) */
+    (xs.size) > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    0 < (xs.size),/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    !(xs.size > 0),/* assert: LinearSizeCompare
+      ^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    xs.size /* kept */ > 0,/* assert: LinearSizeCompare
+    ^^^^^^^^^^^^^^^^^^^^^^
+  Use `nonEmpty` because computing this collection's size can be O(n) */
+    nested(0).size == 0,
+    nestedMethod()(0).size == 0,
+  )
 
   def other(
       vector: Vector[Int],

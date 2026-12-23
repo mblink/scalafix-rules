@@ -70,7 +70,12 @@ This semantic lint reports comparisons that compute a Scala collection's `size` 
 empty. For example, `list.length == 0` can use `list.isEmpty`, and `0 < iterator.size` can use `iterator.nonEmpty`.
 It also recognizes the equivalent comparisons with `1`, such as `size < 1` and `size >= 1`, and Cats `===` and `=!=`.
 On an iterator, computing the size can consume elements. The suggested checks use `hasNext` and leave elements
-available for iteration. The rule emits diagnostics without rewriting code.
+available for iteration.
+
+The rule reports every match, and rewrites it only when the receiver is a `List` or an immutable `Queue`, where the
+emptiness check always behaves the same. You need to change the others yourself: computing the size of a lazy
+collection evaluates every element, computing the size of an iterator consumes it, and a `LinearSeq`, `Seq` or
+`Iterable` can hold a lazy collection at runtime. A comparison that contains a comment isn't rewritten either.
 
 The rule uses the resolved method and the receiver's static type to identify linear size or length implementations.
 It covers collections such as `List`, `LinearSeq`, immutable `Queue`, `LazyList`, `Stream`, `Iterator`, and `View`,
