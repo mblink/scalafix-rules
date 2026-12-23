@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 A library of [Scalafix](https://scalacenter.github.io/scalafix/) rules, published as `bondlink::scalafix-rules` to
 BondLink's public Maven repository. The rules compile on Scala 2.12 and 2.13, which are the versions Scalafix loads
-rules from, and they lint Scala 2.12, 2.13 and 3 code. `README.md` documents each rule for users.
+rules from, and they lint Scala 2.12, 2.13 and 3 code. `README.md` documents the rules for users.
 
 This repository is public. Keep private code, project names and figures measured on a private codebase out of commits,
 pull requests, fixtures and docs.
@@ -18,8 +18,9 @@ return the same result, run the same side effects in the same order, evaluate th
 cases.
 
 - Rewrite only when the types prove the two forms are the same. Report the other matches without rewriting them.
-- A static type can hide a lazy value: a `Seq` can be a `LazyList` at runtime, so a rewrite that evaluates fewer or
-  more elements is safe on a `List` and unsafe on a `Seq`.
+- A static type can hide a lazy value. Changing `xs.size > 0` to `xs.nonEmpty` is safe when `xs` is a `List`, because
+  neither one evaluates an element. It isn't safe when `xs` is a `Seq`, which can be a `LazyList` at runtime: `size`
+  evaluates every element and `nonEmpty` only the first.
 - Report without rewriting when the replaced code contains a comment, so the rewrite never deletes one.
 
 ## Layout

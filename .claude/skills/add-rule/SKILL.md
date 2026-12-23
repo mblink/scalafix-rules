@@ -9,7 +9,7 @@ description: Add a Scalafix rule to this repository or change an existing one, i
 
 Look for the rule in Scalafix's [built-in](https://scalacenter.github.io/scalafix/docs/rules/overview.html) and
 [community](https://scalacenter.github.io/scalafix/docs/rules/community-rules.html) rules. To ban one symbol, configure
-`Disable` instead of writing a rule. A rule belongs here when any Scala codebase could use it and its suggested fix
+`Disable` instead of writing a rule (`input/src/main/scala/fix/Disable.scala` has an example). A rule belongs here when any Scala codebase could use it and its suggested fix
 needs only public libraries.
 
 ## Matching
@@ -38,13 +38,15 @@ it:
 
 When an input breaks the rewrite, keep the report and leave out the patch for it.
 
-## Files to change
+## Checklist
 
-1. The rule in `rules/src/main/scala/fix/`, with its diagnostic naming the replacement.
-2. Its class name in `rules/src/main/resources/META-INF/services/scalafix.v1.Rule`.
-3. The `input` and `output` fixtures. Include code the rule must not report and matches it must not rewrite.
-4. A README section and its table of contents entry, in alphabetical order.
+The README's Development section covers registering a rule and how the `input` and `output` fixtures work.
 
-`output` compiles with unused imports as errors, so an import must still be used after the rewrite.
+- The diagnostic names the replacement.
+- A configurable rule has a public constructor with no arguments, and reads its settings in `withConfiguration`, as
+  `LinearSizeCompare` does.
+- The fixtures include code the rule must not report and matches it must not rewrite.
+- The `output` fixture still uses its imports after the rewrite, because unused imports are errors.
+- The README has a section for the rule in alphabetical order, and its table of contents is regenerated with `doctoc`.
 
-Run `sbt test`, then follow the `try-on-project` skill: fixtures only cover the cases you thought of.
+Run `sbt test` from the root, which also compiles the `output` fixtures, then follow the `try-on-project` skill: fixtures only cover the cases you thought of.
