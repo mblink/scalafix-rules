@@ -140,6 +140,9 @@ opt.fold(true)(_ > 0)  // opt.forall(_ > 0)
 A `fold` with a comment next to the literal is reported but not rewritten, so the comment isn't lost. A `fold` with a named
 function argument (`opt.fold(false)(f = ...)`) isn't reported.
 
+The result type is read from SemanticDB. In Scala 2, add `-P:semanticdb:synthetics:on` to `scalacOptions`, or only a `fold`
+with an explicit type argument (`opt.fold[Boolean](false)(...)`) is reported.
+
 See the [test input file](input/src/main/scala/fix/OptionFoldBoolean.scala) for examples of what's reported.
 
 ### `StrictSubclassAccess`
