@@ -73,8 +73,8 @@ On an iterator, computing the size can consume elements. The suggested checks us
 available for iteration.
 
 The rule rewrites a comparison made with `==`, `!=`, `<`, `<=`, `>` or `>=` when its receiver is a value, or a `def`
-without parameters, whose type is `List` or immutable `Queue`, such as `xs` or `order.items`. The result is the same for any list of up to
-`Int.MaxValue` elements, beyond which `size` overflows. It reports these without rewriting them:
+without parameters, whose type is `List` or immutable `Queue`, such as `xs` or `order.items`. The result is the same for
+any list of up to `Int.MaxValue` elements, beyond which `size` overflows. It reports these without rewriting them:
 
 - Other collections. Computing the size of a lazy collection evaluates every element, computing the size of an iterator
   consumes it, and a `LinearSeq`, `Seq` or `Iterable` can hold a lazy collection at runtime.

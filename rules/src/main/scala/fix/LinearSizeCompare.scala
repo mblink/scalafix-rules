@@ -134,9 +134,10 @@ class LinearSizeCompare(config: LinearSizeCompareConfig) extends SemanticRule("L
     }
 
   private def standsAlone(tree: Term): Boolean = {
-    val text = tree.pos.input.text
-    text.take(tree.pos.start).lastOption.forall(c => c.isWhitespace || "([{,;".contains(c)) &&
-      text.drop(tree.pos.end).headOption.forall(c => c.isWhitespace || ")]},;.".contains(c))
+    val (before, rest) = tree.pos.input.text.splitAt(tree.pos.start)
+    val after = rest.drop(tree.pos.end - tree.pos.start)
+    before.lastOption.forall(c => c.isWhitespace || "([{,;".contains(c)) &&
+      (after.startsWith("/*") || after.startsWith("//") || after.headOption.forall(c => c.isWhitespace || ")]},;.".contains(c)))
   }
 
   private def rewrite(tree: Term, op: Term.Name, select: Term.Select, check: EmptinessCheck)(implicit doc: SemanticDocument): Patch = {
